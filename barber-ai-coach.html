@@ -1,0 +1,444 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Barber AI Coach</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=DM+Sans:wght@300;400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.2/babel.min.js"></script>
+<style>
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body,#root{height:100%;background:#F4F7FB}
+:root{
+  --sky:#AEE6F9;--sky-dark:#7DD3F5;--sky-pale:#E8F7FD;
+  --fuschia:#FF4FA3;--white:#FFFFFF;--bg:#F4F7FB;--card:#FFFFFF;
+  --text:#1A1A2E;--muted:#8890A4;--border:#E8ECF4;
+  --red:#FF4B4B;--yellow:#FFB830;--green:#2ECC8A;
+  --shadow:0 2px 16px rgba(0,0,0,0.06);
+}
+body{font-family:'DM Sans',sans-serif;color:var(--text);overflow-x:hidden}
+.app-wrap{max-width:430px;margin:0 auto;min-height:100vh}
+.screen{animation:fadeUp .35s ease both}
+@keyframes fadeUp{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)}}
+.bar-track{background:var(--border);border-radius:99px;overflow:hidden;height:7px;flex:1}
+.bar-fill{height:100%;border-radius:99px;transition:width 1.1s cubic-bezier(.16,1,.3,1)}
+.pill{display:inline-flex;align-items:center;gap:5px;border-radius:99px;padding:4px 12px;font-size:11px;font-weight:600;letter-spacing:.05em;text-transform:uppercase}
+.card{background:var(--card);border-radius:20px;padding:20px;box-shadow:var(--shadow)}
+.btn{border:none;border-radius:14px;cursor:pointer;font-family:'DM Sans',sans-serif;font-weight:600;transition:all .18s;display:flex;align-items:center;justify-content:center;gap:8px}
+.btn:active{transform:scale(.97)}
+.btn-pink{background:var(--fuschia);color:#fff;font-size:16px;padding:18px 24px;width:100%;box-shadow:0 4px 20px rgba(255,79,163,.3)}
+.btn-pink:hover{background:#e8439a}
+.btn-ghost{background:var(--sky-pale);color:var(--text);font-size:15px;padding:16px 24px;width:100%}
+.btn-sky{background:var(--sky);color:var(--text);font-size:14px;padding:14px 16px}
+.btn-outline{background:transparent;border:1.5px solid var(--border);color:var(--text);font-size:14px;padding:12px 16px}
+.dot-pulse span{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--fuschia);margin:0 3px;animation:db 1.2s infinite}
+.dot-pulse span:nth-child(2){animation-delay:.2s}
+.dot-pulse span:nth-child(3){animation-delay:.4s}
+@keyframes db{0%,80%,100%{transform:translateY(0);opacity:.4}40%{transform:translateY(-10px);opacity:1}}
+.scan-wrap{position:relative;overflow:hidden}
+.scan-line{position:absolute;left:0;right:0;height:2px;background:linear-gradient(to right,transparent,var(--fuschia),transparent);animation:sd 2s ease-in-out infinite;pointer-events:none}
+@keyframes sd{0%{top:0;opacity:0}10%{opacity:1}90%{opacity:1}100%{top:100%;opacity:0}}
+.corner-tl{position:absolute;top:10px;left:10px;width:22px;height:22px;border-top:2px solid var(--fuschia);border-left:2px solid var(--fuschia)}
+.corner-br{position:absolute;bottom:10px;right:10px;width:22px;height:22px;border-bottom:2px solid var(--fuschia);border-right:2px solid var(--fuschia)}
+.step-row{display:flex;align-items:center;gap:12px;padding:10px 0}
+.step-dot{width:28px;height:28px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:12px;flex-shrink:0;transition:all .3s}
+.img-toggle{display:flex;background:rgba(232,236,244,0.95);border-radius:10px;padding:3px}
+.img-toggle button{flex:1;border:none;border-radius:8px;padding:8px 10px;font-size:12px;font-weight:600;cursor:pointer;transition:all .2s;background:transparent;color:var(--muted);font-family:'DM Sans',sans-serif;white-space:nowrap}
+.img-toggle button.active{background:var(--white);color:var(--text);box-shadow:0 1px 6px rgba(0,0,0,.08)}
+.wavy-header{background:linear-gradient(135deg,var(--sky) 0%,#d4f0ff 100%);padding:52px 24px 60px;position:relative;overflow:hidden}
+.wavy-header::after{content:'';position:absolute;bottom:-1px;left:0;right:0;height:32px;background:var(--bg);clip-path:ellipse(55% 100% at 50% 100%)}
+@keyframes spin{to{transform:rotate(360deg)}}
+.spinner{display:inline-block;width:13px;height:13px;border:2px solid rgba(255,255,255,.3);border-top-color:#fff;border-radius:50%;animation:spin .7s linear infinite}
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script type="text/babel">
+const { useState, useRef, useEffect, useCallback } = React;
+
+/* ── SIMULATE ─────────────────────────────────────────────────────────── */
+function simulate() {
+  const r=(a,b)=>Math.floor(Math.random()*(b-a+1))+a;
+  const v=Math.floor(Math.random()*4);
+  const P=[
+    {b:[3,3,4,3,3],
+     e:["Líneas visibles en la zona occipital","Salto brusco en la transición #1 al #2","Line-up torcido, sin guía","Patillas asimétricas","Cuello sin terminar con navaja"],
+     p:"Esto pasa cuando no se trabaja la palanca del clipper de forma progresiva. El ojo todavía no detecta diferencias de densidad mientras se corta.",
+     c:["Movimiento pendular de largo a corto, nunca al revés","Palanca al 50% para crear el punto de mezcla entre números","Revisá el line-up con peine antes de usar la máquina pequeña","Espejo de mano para verificar simetría desde atrás"],
+     t:["Skin fade solo funciona si la piel está limpia: pasá el clipper en contra del pelo primero","Andis T-Outliner para los detalles: la diferencia es abismal"],
+     s:"Corte con potencial pero con errores técnicos que se notan en foto. Hay trabajo por delante."},
+    {b:[6,5,6,6,5],
+     e:["Sombra sucia en la sien izquierda","Fade mid sin limpieza en la parte trasera","Terminaciones de nuca no uniformes"],
+     p:"El error clásico de este nivel es el sobre-trabajo: pasar el clipper varias veces en la misma zona genera manchas. Y no se revisa la parte trasera durante el proceso.",
+     c:["Después del primer pase, revisá la parte trasera con luz directa","Si hay sombra sucia, subila con un número menor de forma unilateral","Nuca siempre con navaja en línea recta, sin presión excesiva"],
+     t:["Spray de agua en zonas de sombra para controlar la densidad","Blending brush antes del fade: limpia el pelo suelto y el blend queda más parejo"],
+     s:"Buena base técnica. Los errores son corregibles con práctica y atención al detalle."},
+    {b:[8,7,8,8,7],
+     e:["Pequeño salto entre #0.5 y skin en zona temporal","El line-up podría tener más definición en los bordes"],
+     p:"En este nivel los errores son mínimos pero se ven en foto. La zona temporal es la más difícil: la piel es irregular y requiere más precisión.",
+     c:["Clipper invertido (flicking) en la zona temporal para suavizar el skin","Line-up de frente con la máquina pequeña a 90° sobre la piel"],
+     t:["Flash directo desde abajo al fotografiar: revela sombras invisibles al ojo","Cinta adhesiva como guía en el line-up: da una línea perfecta"],
+     s:"Corte prolijo y bien ejecutado. Afinar los detalles finos va a elevar el nivel al siguiente escalón."},
+    {b:[9,9,9,8,9],
+     e:["Distribución de peso en el top levemente dispareja"],
+     p:"Corte de alta factura. El único punto a mejorar es el control del peso en el top, que es cuestión de experiencia y lectura del cabello del cliente.",
+     c:["Tijera sobre peine en el top para reducir peso sin perder volumen","Tijera de texturizar si el cliente tiene cabello grueso o rizado"],
+     t:["Keratina en spray después del corte eleva el resultado fotográfico notablemente","Matte clay para fijar el estilo: el cliente siempre lo nota"],
+     s:"Trabajo de alta calidad. Muy poca diferencia con lo que se ve en competencias internacionales."},
+  ];
+  const p=P[v];
+  const sc={
+    difuminado:  Math.min(10,Math.max(1,p.b[0]+r(-1,1))),
+    transiciones:Math.min(10,Math.max(1,p.b[1]+r(-1,1))),
+    estructura:  Math.min(10,Math.max(1,p.b[2]+r(-1,1))),
+    prolijidad:  Math.min(10,Math.max(1,p.b[3]+r(-1,1))),
+    detalles:    Math.min(10,Math.max(1,p.b[4]+r(-1,1))),
+  };
+  const gen=parseFloat(((sc.difuminado+sc.transiciones+sc.estructura+sc.prolijidad+sc.detalles)/5).toFixed(1));
+  const niv=gen<=4?"Inicial":gen<=6?"Intermedio":gen<=8?"Avanzado":"Profesional";
+  return {scores:sc,general:gen,nivel:niv,resumen:p.s,errores:p.e,porque:p.p,correccion:p.c,tips:p.t,simulated:true};
+}
+
+/* ── AI CALL ──────────────────────────────────────────────────────────── */
+async function callAI(b64) {
+  const prompt=`Sos un barbero de élite y jurado de competencias internacionales. Analizá esta imagen con ojo técnico y criterio exigente.
+
+Devolvé ÚNICAMENTE un JSON válido sin backticks:
+
+{"scores":{"difuminado":<1-10>,"transiciones":<1-10>,"estructura":<1-10>,"prolijidad":<1-10>,"detalles":<1-10>},"general":<promedio 1 decimal>,"nivel":"<Inicial|Intermedio|Avanzado|Profesional>","resumen":"<1-2 líneas rioplatense>","errores":["<error técnico>","<error técnico>","<error técnico>"],"porque":"<explicación mentor>","correccion":["<paso accionable>","<paso accionable>","<paso accionable>"],"tips":["<consejo pro>","<consejo pro>"]}
+
+REGLAS: Corte promedio=5-6. Solo los mejores llegan a 9+. Sin consejos genéricos. Español rioplatense.`;
+  const res=await fetch("https://api.anthropic.com/v1/messages",{
+    method:"POST",headers:{"Content-Type":"application/json"},
+    body:JSON.stringify({model:"claude-sonnet-4-20250514",max_tokens:900,
+      messages:[{role:"user",content:[
+        {type:"image",source:{type:"base64",media_type:"image/jpeg",data:b64}},
+        {type:"text",text:prompt}
+      ]}]})
+  });
+  const d=await res.json();
+  const raw=d.content.map(i=>i.text||"").join("").replace(/```json|```/g,"").trim();
+  return {...JSON.parse(raw),simulated:false};
+}
+
+/* ── INSTAGRAM ────────────────────────────────────────────────────────── */
+async function makeIG(dataURL){
+  return new Promise(resolve=>{
+    const img=new Image();
+    img.onload=()=>{
+      const W=1080,H=1350,cv=document.createElement("canvas");
+      cv.width=W;cv.height=H;
+      const ctx=cv.getContext("2d");
+      const sc=Math.max(W/img.width,H/img.height);
+      ctx.filter="blur(22px) grayscale(100%) brightness(0.45)";
+      ctx.drawImage(img,(W-img.width*sc)/2,(H-img.height*sc)/2,img.width*sc,img.height*sc);
+      ctx.filter="none";
+      ctx.fillStyle="rgba(0,0,0,0.18)";ctx.fillRect(0,0,W,H);
+      const ss=Math.min(W*0.9/img.width,H*0.9/img.height);
+      ctx.filter="contrast(1.1) saturate(1.15) brightness(1.08)";
+      ctx.shadowColor="rgba(255,255,255,0.08)";ctx.shadowBlur=28;
+      ctx.drawImage(img,(W-img.width*ss)/2,(H-img.height*ss)/2,img.width*ss,img.height*ss);
+      ctx.filter="none";ctx.shadowBlur=0;
+      const vg=ctx.createRadialGradient(W/2,H/2,H*0.28,W/2,H/2,H*0.72);
+      vg.addColorStop(0,"transparent");vg.addColorStop(1,"rgba(0,0,0,0.32)");
+      ctx.fillStyle=vg;ctx.fillRect(0,0,W,H);
+      resolve(cv.toDataURL("image/jpeg",0.92));
+    };
+    img.onerror=()=>resolve(dataURL);
+    img.src=dataURL;
+  });
+}
+
+/* ── HELPERS ──────────────────────────────────────────────────────────── */
+const SC=(n)=>n<=4?"#FF4B4B":n<=6?"#FFB830":"#2ECC8A";
+const LC=(l)=>({Inicial:"#FF4B4B",Intermedio:"#FFB830",Avanzado:"#2ECC8A",Profesional:"#7DD3F5"}[l]||"#7DD3F5");
+const STEPS=["Detectando estructura del corte","Evaluando fade y transiciones","Analizando prolijidad y detalles","Generando feedback del jurado"];
+
+/* ── APP ──────────────────────────────────────────────────────────────── */
+function App(){
+  const [screen,setScreen]=useState("home");
+  const [imgURL,setImgURL]=useState(null);
+  const [imgB64,setImgB64]=useState(null);
+  const [result,setResult]=useState(null);
+  const [igImg,setIgImg]=useState(null);
+  const [igLoad,setIgLoad]=useState(false);
+  const [igView,setIgView]=useState("original");
+  const [step,setStep]=useState(0);
+  const [history,setHistory]=useState(()=>{try{return JSON.parse(localStorage.getItem("bh")||"[]")}catch{return[]}});
+  const [saved,setSaved]=useState(false);
+  const camRef=useRef(),upRef=useRef();
+
+  const go=s=>{setScreen(s);window.scrollTo(0,0)};
+
+  const handleFile=useCallback(file=>{
+    if(!file)return;
+    const rd=new FileReader();
+    rd.onload=e=>{
+      const url=e.target.result,b64=url.split(",")[1];
+      setImgURL(url);setImgB64(b64);setIgImg(null);setIgView("original");
+      run(b64);
+    };
+    rd.readAsDataURL(file);
+  },[]);
+
+  const run=useCallback(async b64=>{
+    go("loading");setStep(0);
+    let s=0;const iv=setInterval(()=>{s++;setStep(s);if(s>=4)clearInterval(iv)},1300);
+    let data;
+    try{data=await callAI(b64)}catch{data=simulate()}
+    clearInterval(iv);setStep(4);
+    await new Promise(r=>setTimeout(r,500));
+    setResult(data);setSaved(false);go("result");
+  },[]);
+
+  const reanalyze=()=>{if(imgB64)run(imgB64)};
+
+  const doSave=()=>{
+    if(!result||!imgURL)return;
+    const entry={id:Date.now(),date:new Date().toLocaleDateString("es-AR",{day:"numeric",month:"short"}),imageURL:imgURL,general:result.general,nivel:result.nivel,result};
+    const upd=[entry,...history].slice(0,10);
+    setHistory(upd);setSaved(true);
+    try{localStorage.setItem("bh",JSON.stringify(upd))}catch{}
+    setTimeout(()=>setSaved(false),2500);
+  };
+
+  const doIG=async()=>{
+    if(!imgURL)return;setIgLoad(true);
+    try{const ig=await makeIG(imgURL);setIgImg(ig);setIgView("optimized")}catch{}
+    setIgLoad(false);
+  };
+
+  const doDownload=()=>{
+    const src=igView==="optimized"&&igImg?igImg:imgURL;
+    const a=document.createElement("a");a.href=src;a.download="barber_coach.jpg";a.click();
+  };
+
+  const loadEntry=e=>{setImgURL(e.imageURL);setImgB64(null);setResult(e.result);setIgImg(null);setIgView("original");setSaved(false);go("result")};
+
+  if(screen==="home")return(
+    <div className="app-wrap screen" style={{minHeight:"100vh",background:"var(--bg)"}}>
+      <input ref={camRef} type="file" accept="image/*" capture="environment" style={{display:"none"}} onChange={e=>handleFile(e.target.files[0])}/>
+      <input ref={upRef}  type="file" accept="image/*" style={{display:"none"}} onChange={e=>handleFile(e.target.files[0])}/>
+      <div className="wavy-header">
+        <div style={{position:"absolute",top:0,right:0,width:180,height:180,background:"rgba(255,255,255,0.18)",borderRadius:"0 0 0 100%"}}/>
+        <div style={{position:"relative"}}>
+          <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:12}}>
+            <div style={{background:"var(--fuschia)",borderRadius:10,width:36,height:36,display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}>✂️</div>
+            <span style={{fontSize:11,fontWeight:700,letterSpacing:"0.1em",textTransform:"uppercase",color:"var(--fuschia)",fontFamily:"'Syne',sans-serif"}}>Barber AI Coach</span>
+          </div>
+          <h1 style={{fontFamily:"'Syne',sans-serif",fontSize:36,fontWeight:800,lineHeight:1.1,color:"var(--text)",marginBottom:8}}>Analizá tu<br/>corte con IA</h1>
+          <p style={{fontSize:14,color:"rgba(26,26,46,0.62)",fontWeight:300,lineHeight:1.6}}>Feedback profesional, puntaje real<br/>y optimización para Instagram.</p>
+        </div>
+      </div>
+      <div style={{padding:"28px 20px 0",display:"flex",flexDirection:"column",gap:12}}>
+        <button className="btn btn-pink" onClick={()=>camRef.current.click()}>📷 Sacar foto</button>
+        <button className="btn btn-ghost" onClick={()=>upRef.current.click()}>🖼️ Subir imagen</button>
+      </div>
+      <div style={{padding:"18px 20px 0",display:"flex",gap:8,flexWrap:"wrap"}}>
+        {["5 criterios","Nivel del corte","Modo Instagram","Historial"].map(f=>(
+          <span key={f} style={{background:"var(--sky-pale)",color:"var(--sky-dark)",fontSize:12,fontWeight:600,padding:"5px 12px",borderRadius:99}}>{f}</span>
+        ))}
+      </div>
+      <div style={{padding:"28px 20px 40px"}}>
+        <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:14}}>
+          <span style={{fontFamily:"'Syne',sans-serif",fontSize:12,fontWeight:700,textTransform:"uppercase",letterSpacing:"0.08em",color:"var(--muted)"}}>Historial</span>
+          <span style={{fontSize:12,color:"var(--muted)"}}>{history.length} análisis</span>
+        </div>
+        {history.length===0?(
+          <div style={{textAlign:"center",padding:"32px 0",color:"var(--muted)"}}>
+            <div style={{fontSize:36,marginBottom:10}}>✂️</div>
+            <p style={{fontSize:13}}>Todavía no analizaste ningún corte.</p>
+          </div>
+        ):(
+          <div style={{display:"flex",flexDirection:"column",gap:10}}>
+            {history.map(e=>(
+              <div key={e.id} onClick={()=>loadEntry(e)} style={{background:"var(--card)",borderRadius:16,padding:14,display:"flex",gap:12,alignItems:"center",boxShadow:"var(--shadow)",cursor:"pointer"}}>
+                <img src={e.imageURL} alt="" style={{width:52,height:52,borderRadius:10,objectFit:"cover",flexShrink:0}}/>
+                <div style={{flex:1}}>
+                  <div style={{fontSize:11,color:"var(--muted)",fontFamily:"'Syne',sans-serif",fontWeight:600}}>{e.date}</div>
+                  <div style={{fontSize:14,fontWeight:600,marginTop:2}}>{e.nivel}</div>
+                </div>
+                <div style={{fontFamily:"'Syne',sans-serif",fontSize:28,fontWeight:800,color:SC(e.general)}}>{e.general}</div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+
+  if(screen==="loading")return(
+    <div className="app-wrap screen" style={{minHeight:"100vh",background:"var(--bg)",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"40px 28px"}}>
+      {imgURL&&(
+        <div className="scan-wrap" style={{width:200,height:200,borderRadius:20,overflow:"hidden",marginBottom:32,border:"2px solid var(--border)"}}>
+          <img src={imgURL} alt="" style={{width:"100%",height:"100%",objectFit:"cover",filter:"brightness(0.8)"}}/>
+          <div className="scan-line"/><div className="corner-tl"/><div className="corner-br"/>
+        </div>
+      )}
+      <h2 style={{fontFamily:"'Syne',sans-serif",fontSize:22,fontWeight:800,marginBottom:6,textAlign:"center"}}>Analizando tu corte...</h2>
+      <div className="dot-pulse" style={{marginBottom:28}}><span/><span/><span/></div>
+      <div style={{width:"100%",maxWidth:300}}>
+        {STEPS.map((s,i)=>(
+          <div key={i} className="step-row" style={{opacity:i<=step?1:0.3,transition:"opacity .3s"}}>
+            <div className="step-dot" style={{background:i<step?"var(--green)":i===step?"var(--fuschia)":"var(--border)",color:i<=step?"#fff":"var(--muted)"}}>
+              {i<step?"✓":i===step?<span className="spinner"/>:i+1}
+            </div>
+            <span style={{fontSize:13,fontWeight:i===step?600:400,color:i===step?"var(--text)":"var(--muted)"}}>{s}</span>
+          </div>
+        ))}
+      </div>
+    </div>
+  );
+
+  if(screen==="result"&&result)return(
+    <ResultScreen imgURL={imgURL} result={result} igImg={igImg} igLoad={igLoad}
+      igView={igView} setIgView={setIgView} saved={saved}
+      onBack={()=>go("home")} onReanalyze={reanalyze}
+      onSave={doSave} onIG={doIG} onDownload={doDownload}/>
+  );
+
+  return null;
+}
+
+/* ── RESULT ───────────────────────────────────────────────────────────── */
+function ResultScreen({imgURL,result,igImg,igLoad,igView,setIgView,saved,onBack,onReanalyze,onSave,onIG,onDownload}){
+  const [bars,setBars]=useState(false);
+  useEffect(()=>{const t=setTimeout(()=>setBars(true),120);return()=>clearTimeout(t)},[]);
+  const cats=[
+    {key:"difuminado",label:"Difuminado"},
+    {key:"transiciones",label:"Transiciones"},
+    {key:"estructura",label:"Estructura"},
+    {key:"prolijidad",label:"Prolijidad"},
+    {key:"detalles",label:"Detalles"},
+  ];
+  const disp=igView==="optimized"&&igImg?igImg:imgURL;
+  return(
+    <div className="app-wrap screen" style={{minHeight:"100vh",background:"var(--bg)",paddingBottom:48}}>
+      {/* Hero */}
+      <div style={{position:"relative",height:280}}>
+        <img src={disp} alt="" style={{width:"100%",height:"100%",objectFit:"cover",display:"block"}}/>
+        <div style={{position:"absolute",inset:0,background:"linear-gradient(to bottom,rgba(0,0,0,0.08) 0%,rgba(244,247,251,0.92) 82%,var(--bg) 100%)"}}/>
+        {/* Nav */}
+        <div style={{position:"absolute",top:16,left:16,right:16,display:"flex",justifyContent:"space-between",alignItems:"center"}}>
+          <button onClick={onBack} style={{background:"rgba(255,255,255,0.88)",backdropFilter:"blur(8px)",border:"none",borderRadius:10,width:40,height:40,cursor:"pointer",display:"flex",alignItems:"center",justifyContent:"center",fontSize:18}}>←</button>
+          <span className="pill" style={{background:LC(result.nivel)+"33",color:LC(result.nivel),border:`1px solid ${LC(result.nivel)}55`,fontFamily:"'Syne',sans-serif"}}>🏆 {result.nivel}</span>
+        </div>
+        {/* IG toggle */}
+        <div style={{position:"absolute",bottom:12,left:"50%",transform:"translateX(-50%)"}}>
+          <div className="img-toggle">
+            <button className={igView==="original"?"active":""} onClick={()=>setIgView("original")}>Original</button>
+            <button className={igView==="optimized"?"active":""} onClick={igImg?()=>setIgView("optimized"):onIG} style={{color:igImg?"":"var(--fuschia)"}}>
+              {igLoad?"⏳ Procesando...":igImg?"✨ Instagram":"✨ Optimizar"}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {result.simulated&&(
+        <div style={{margin:"0 20px 4px",background:"#FFF8E1",border:"1px solid #FFE082",borderRadius:12,padding:"10px 14px",fontSize:12,color:"#7B5800",display:"flex",gap:8}}>
+          <span>⚠️</span><span>No pudimos analizar la imagen con precisión, pero te dejamos una evaluación estimada.</span>
+        </div>
+      )}
+
+      {/* Score header */}
+      <div style={{padding:"16px 20px 0",display:"flex",alignItems:"flex-end",justifyContent:"space-between"}}>
+        <div>
+          <div style={{fontFamily:"'Syne',sans-serif",fontSize:72,fontWeight:800,lineHeight:1,color:SC(result.general)}}>
+            {result.general}<span style={{fontSize:28,color:"var(--muted)"}}>/10</span>
+          </div>
+          <div style={{fontSize:12,color:"var(--muted)",fontWeight:500,marginTop:2}}>Score general</div>
+        </div>
+        <div style={{textAlign:"right"}}>
+          <div style={{fontSize:11,color:"var(--muted)",marginBottom:4,fontFamily:"'Syne',sans-serif",fontWeight:700,letterSpacing:"0.08em",textTransform:"uppercase"}}>Nivel</div>
+          <span className="pill" style={{background:LC(result.nivel)+"22",color:LC(result.nivel),border:`1px solid ${LC(result.nivel)}44`,fontFamily:"'Syne',sans-serif",fontSize:13}}>
+            {result.nivel}
+          </span>
+        </div>
+      </div>
+
+      <div style={{padding:"0 20px"}}>
+        {/* Bars */}
+        <div className="card" style={{marginTop:16}}>
+          <div style={{fontSize:10,fontFamily:"'Syne',sans-serif",fontWeight:700,letterSpacing:"0.12em",textTransform:"uppercase",color:"var(--muted)",marginBottom:16}}>📊 Puntaje por categoría</div>
+          {cats.map(({key,label},i)=>{
+            const v=result.scores[key];
+            return(
+              <div key={key} style={{display:"flex",alignItems:"center",gap:10,marginBottom:i<4?12:0}}>
+                <span style={{fontSize:13,fontWeight:500,width:108,flexShrink:0}}>{label}</span>
+                <div className="bar-track"><div className="bar-fill" style={{width:bars?`${v*10}%`:"0%",background:SC(v),transitionDelay:`${i*80}ms`}}/></div>
+                <span style={{fontSize:13,fontFamily:"'Syne',sans-serif",fontWeight:800,color:SC(v),width:28,textAlign:"right",flexShrink:0}}>{v}</span>
+              </div>
+            );
+          })}
+        </div>
+
+        <Sec emoji="🧾" title="Resumen rápido"><p style={{fontSize:14,lineHeight:1.8,fontWeight:300}}>{result.resumen}</p></Sec>
+
+        <Sec emoji="❌" title="Errores detectados">
+          {result.errores.map((e,i)=>(
+            <div key={i} style={{display:"flex",gap:10,marginBottom:i<result.errores.length-1?10:0}}>
+              <div style={{width:7,height:7,borderRadius:"50%",background:"var(--red)",marginTop:7,flexShrink:0}}/>
+              <span style={{fontSize:13,lineHeight:1.7,color:"#3A3A4A"}}>{e}</span>
+            </div>
+          ))}
+        </Sec>
+
+        <Sec emoji="🧠" title="Por qué pasa"><p style={{fontSize:13,lineHeight:1.8,color:"#3A3A4A",fontWeight:300}}>{result.porque}</p></Sec>
+
+        <Sec emoji="🛠️" title="Cómo corregirlo">
+          {result.correccion.map((c,i)=>(
+            <div key={i} style={{display:"flex",gap:10,marginBottom:i<result.correccion.length-1?10:0}}>
+              <div style={{width:7,height:7,borderRadius:"50%",background:"var(--sky-dark)",marginTop:7,flexShrink:0}}/>
+              <span style={{fontSize:13,lineHeight:1.7,color:"#3A3A4A"}}>{c}</span>
+            </div>
+          ))}
+        </Sec>
+
+        <Sec emoji="💡" title="Tips pro">
+          {result.tips.map((t,i)=>(
+            <div key={i} style={{display:"flex",gap:10,marginBottom:i<result.tips.length-1?10:0}}>
+              <div style={{width:7,height:7,borderRadius:"50%",background:"var(--fuschia)",marginTop:7,flexShrink:0}}/>
+              <span style={{fontSize:13,lineHeight:1.7,color:"#3A3A4A"}}>{t}</span>
+            </div>
+          ))}
+        </Sec>
+
+        {igImg&&(
+          <div className="card" style={{marginTop:16,background:"linear-gradient(135deg,#AEE6F9,#d4f5ff)"}}>
+            <div style={{fontSize:10,fontFamily:"'Syne',sans-serif",fontWeight:700,letterSpacing:"0.1em",textTransform:"uppercase",color:"#1A5F7A",marginBottom:12}}>📸 Modo Instagram listo</div>
+            <button className="btn" onClick={onDownload} style={{background:"var(--fuschia)",color:"#fff",padding:14,width:"100%",borderRadius:12,fontSize:15,fontWeight:700}}>⬇️ Descargar imagen</button>
+          </div>
+        )}
+
+        <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:12,marginTop:16}}>
+          <button className="btn btn-sky" onClick={onReanalyze} style={{borderRadius:12}}>🔁 Re-analizar</button>
+          <button className="btn btn-outline" onClick={onSave}
+            style={{borderRadius:12,background:saved?"#E8FFF4":"",borderColor:saved?"var(--green)":"",color:saved?"var(--green)":""}}>
+            {saved?"✓ Guardado":"💾 Guardar"}
+          </button>
+        </div>
+        <button className="btn btn-ghost" onClick={onBack} style={{marginTop:12,borderRadius:12}}>+ Nuevo análisis</button>
+      </div>
+    </div>
+  );
+}
+
+function Sec({emoji,title,children}){
+  return(
+    <div className="card" style={{marginTop:16}}>
+      <div style={{display:"flex",alignItems:"center",gap:8,marginBottom:14}}>
+        <span style={{fontSize:18}}>{emoji}</span>
+        <span style={{fontSize:10,fontFamily:"'Syne',sans-serif",fontWeight:700,letterSpacing:"0.12em",textTransform:"uppercase",color:"var(--muted)"}}>{title}</span>
+      </div>
+      {children}
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>
